@@ -20,9 +20,9 @@ struct ZipperController: RouteCollection {
             throw Abort(.badRequest, reason: "No files specified")
         }
 
-        let token = input.token
+        let token = req.headers.bearerAuthorization?.token
+            ?? input.token
             ?? req.headers.first(name: "X-App-Token")
-            ?? req.headers.bearerAuthorization?.token
 
         guard let token, !token.isEmpty else {
             throw Abort(.unauthorized, reason: "Missing authentication token")

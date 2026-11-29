@@ -27,7 +27,9 @@ struct ZipperService {
         try FileManager.default.createDirectory(at: stagingDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
-        let (metadata, parentID) = try await fetchMetadata(for: targetIDs, fallbackParent: request.parentID, token: token)
+        // The destination is chosen by the user in FynnCloud and baked into the token; `nil` means their root.
+        let parentID = request.parentID
+        let metadata = try await fetchMetadata(for: targetIDs, token: token)
         let downloads = try await stageTree(targetIDs: targetIDs, metadata: metadata, stagingDir: stagingDir, token: token)
         try await download(tasks: downloads, token: token)
 
@@ -59,11 +61,9 @@ struct ZipperService {
 
     private func fetchMetadata(
         for targetIDs: [UUID],
-        fallbackParent: UUID?,
         token: String
-    ) async throws -> ([UUID: FileIndexItemDTO], UUID?) {
+    ) async throws -> [UUID: FileIndexItemDTO] {
         var metadata: [UUID: FileIndexItemDTO] = [:]
-        var parentID = fallbackParent
 
         try await withThrowingTaskGroup(of: (UUID, FileIndexItemDTO).self) { group in
             for id in targetIDs {
@@ -74,13 +74,10 @@ struct ZipperService {
             }
             for try await (id, item) in group {
                 metadata[id] = item
-                if parentID == nil, let p = item.parent?.id {
-                    parentID = p
-                }
             }
         }
 
-        return (metadata, parentID)
+        return metadata
     }
 
     private func stageTree(
